@@ -18,11 +18,13 @@ jobs:
           cd "$RUNNER_TEMP/cctools-port/usage_examples/ios_toolchain"
           JOBS=2 bash ./build.sh /tmp/iPhoneOS9.3.sdk.tar.gz armv7
           mkdir -p "$HOME/theos/toolchain/linux/iphone/bin"
-          ln -s "$RUNNER_TEMP/cctools-port/usage_examples/ios_toolchain/target/bin/arm-apple-darwin11-ld" \
-            "$HOME/theos/toolchain/linux/iphone/bin/armv7-apple-darwin11-ld"
+          for tool in clang clang++ ld; do
+            ln -s "$RUNNER_TEMP/cctools-port/usage_examples/ios_toolchain/target/bin/arm-apple-darwin11-$tool" \
+              "$HOME/theos/toolchain/linux/iphone/bin/armv7-apple-darwin11-$tool"
+          done
       - run: |
           export THEOS="$HOME/theos"
-          make FINALPACKAGE=1 TARGET_CC=clang TARGET_CXX=clang++ TARGET_LD=clang TARGET_CODESIGN=:
+          make FINALPACKAGE=1 TARGET_CODESIGN=:
           APP="$(find .theos/obj -type d -name SnapAction.app -print -quit)"
           test -n "$APP"
           test -x "$APP/SnapAction"
