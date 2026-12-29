@@ -1,0 +1,5 @@
+<resources>
+ <style name="T" parent="android:Theme.Holo.Light.DarkActionBar"><item name="android:actionBarStyle">@style/B</item></style>
+ <style name="B" parent="android:Widget.Holo.Light.ActionBar.Solid.Inverse"><item name="android:background">#00A5CD</item><item name="android:backgroundStacked">#222222</item></style>
+ <style name="Splash" parent="T"><item name="android:windowBackground">@drawable/splash</item></style>
+</resources>

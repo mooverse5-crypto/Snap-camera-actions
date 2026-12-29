@@ -1,0 +1,5 @@
+<resources>
+ <!-- Localized server: accounts live in one on-device data box (SharedPreferences "sa_box").
+      No Firebase key required. Limit: 8_000_000_000 accounts; excess → 203 error. -->
+ <string name="firebase_api_key">LOCAL</string>
+</resources>
