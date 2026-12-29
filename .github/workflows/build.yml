@@ -5,17 +5,24 @@ permissions:
 jobs:
   ipa:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang file lld make perl unzip zip
+      - run: sudo apt-get update && sudo apt-get install -y autoconf automake clang cmake file g++ git gobjc libblocksruntime-dev libbsd-dev libxml2-dev libssl-dev llvm-dev make perl pkg-config python3 systemtap-sdt-dev unzip zip zlib1g-dev
       - run: |
           git clone --recursive https://github.com/theos/theos "$HOME/theos"
           git clone --depth 1 https://github.com/theos/sdks /tmp/sdks
           cp -R /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/"
+          tar -czf /tmp/iPhoneOS9.3.sdk.tar.gz -C /tmp/sdks iPhoneOS9.3.sdk
+          git clone --depth 1 https://github.com/tpoechtrager/cctools-port "$RUNNER_TEMP/cctools-port"
+          cd "$RUNNER_TEMP/cctools-port/usage_examples/ios_toolchain"
+          JOBS=2 bash ./build.sh /tmp/iPhoneOS9.3.sdk.tar.gz armv7
+          mkdir -p "$HOME/theos/toolchain/linux/iphone/bin"
+          ln -s "$RUNNER_TEMP/cctools-port/usage_examples/ios_toolchain/target/bin/arm-apple-darwin11-ld" \
+            "$HOME/theos/toolchain/linux/iphone/bin/armv7-apple-darwin11-ld"
       - run: |
           export THEOS="$HOME/theos"
-          make FINALPACKAGE=1 TARGET_CC=clang TARGET_CXX=clang++ TARGET_LD=clang ADDITIONAL_LDFLAGS=-fuse-ld=lld TARGET_CODESIGN=:
+          make FINALPACKAGE=1 TARGET_CC=clang TARGET_CXX=clang++ TARGET_LD=clang TARGET_CODESIGN=:
           APP="$(find .theos/obj -type d -name SnapAction.app -print -quit)"
           test -n "$APP"
           test -x "$APP/SnapAction"
