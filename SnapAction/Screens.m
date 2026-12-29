@@ -110,6 +110,7 @@ static NSInteger Seconds(void) { return [[NSUserDefaults standardUserDefaults] i
 - (void)imagePickerController:(UIImagePickerController *)p didFinishPickingMediaWithInfo:(NSDictionary *)info {
     photo = info[UIImagePickerControllerOriginalImage];
     [self dismissViewControllerAnimated:YES completion:^{
+        if (!photo) return;
         UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"Send to" delegate:self cancelButtonTitle:nil destructiveButtonTitle:nil otherButtonTitles:nil];
         NSArray *friends = Load(@"friends").count ? Load(@"friends") : @[@"Demo Friend"];
         for (NSString *f in friends) [s addButtonWithTitle:f];
@@ -117,14 +118,26 @@ static NSInteger Seconds(void) { return [[NSUserDefaults standardUserDefaults] i
         [s showFromTabBar:self.tabBarController.tabBar];
     }];
 }
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)p {
+    photo = nil;
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
 - (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)i {
     if (i == s.cancelButtonIndex || i < 0) return;
     NSString *friend = [s buttonTitleAtIndex:i];
     NSData *jpg = UIImageJPEGRepresentation(photo, 0.6);
+    if (!jpg.length) {
+        [[[UIAlertView alloc] initWithTitle:@"Snap unavailable" message:@"The photo could not be prepared." delegate:nil cancelButtonTitle:@"OK" otherButtonTitles:nil] show];
+        return;
+    }
     NSString *out = [[[NSProcessInfo processInfo] globallyUniqueString] stringByAppendingString:@".jpg"];
     NSString *back = [@"r" stringByAppendingString:out];
-    [jpg writeToFile:PathFor(out) atomically:YES];
-    [jpg writeToFile:PathFor(back) atomically:YES];
+    if (![jpg writeToFile:PathFor(out) atomically:YES] || ![jpg writeToFile:PathFor(back) atomically:YES]) {
+        [[NSFileManager defaultManager] removeItemAtPath:PathFor(out) error:NULL];
+        [[NSFileManager defaultManager] removeItemAtPath:PathFor(back) error:NULL];
+        [[[UIAlertView alloc] initWithTitle:@"Snap unavailable" message:@"The photo could not be saved." delegate:nil cancelButtonTitle:@"OK" otherButtonTitles:nil] show];
+        return;
+    }
     AddMessage(@{@"friend": friend, @"file": out, @"secs": @(Seconds()), @"incoming": @NO});
     NSDictionary *reply = @{@"friend": friend, @"file": back, @"secs": @(Seconds()), @"incoming": @YES};
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ AddMessage(reply); });

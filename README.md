@@ -2,8 +2,7 @@
 Disappearing-photo app with local posts, inbox and friends. Photo replies are simulated.
 
 ## Bluesky
-Accounts > Sign in to Bluesky, using your handle and an app password. The app password is not stored; the session token is kept in the Keychain. Sign-in imports up to 50 recent posts (no replies or reposts).
-Bluesky-hosted accounts only. App passwords are deprecated in favor of OAuth, which this app does not implement.
+Accounts > Sign in to Bluesky, using your handle and an app password. The app password is not stored; access and refresh tokens are kept in the device Keychain. Sign-in imports up to 50 recent posts (no replies or reposts). OAuth and non-Bluesky-hosted PDS instances are not supported.
 
 ## Build
-Push this folder (including .github) to GitHub, then Actions > Build IPA. Not yet compiled or tested.
+Push this folder (including `.github`) to GitHub, then run **Actions > Build IPA**. The workflow packages an unsigned IPA as an Actions artifact; it must be signed before installation on a device.
