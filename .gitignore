@@ -1,0 +1,5 @@
+.theos/
+packages/
+Payload/
+*.p8
+db.json

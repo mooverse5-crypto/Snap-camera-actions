@@ -1,0 +1,20 @@
+name: Build IPA
+on: [push, workflow_dispatch]
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ldid make
+      - run: |
+          git clone --recursive https://github.com/theos/theos "$HOME/theos"
+          git clone --depth 1 https://github.com/theos/sdks /tmp/sdks
+          cp -R /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/"
+      - run: |
+          export THEOS="$HOME/theos"
+          gmake FINALPACKAGE=1
+          mkdir Payload
+          cp -R "$(find .theos/obj -name SnapAction.app | head -1)" Payload/
+          zip -r SnapAction-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: {name: SnapAction-ipa, path: SnapAction-unsigned.ipa}
