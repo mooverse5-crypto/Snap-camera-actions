@@ -15,7 +15,7 @@ jobs:
           cp -R /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/"
       - run: |
           export THEOS="$HOME/theos"
-          make FINALPACKAGE=1 TARGET_CC=clang TARGET_CXX=clang++ TARGET_LD=clang TARGET_LDFLAGS=-fuse-ld=lld TARGET_CODESIGN=:
+          make FINALPACKAGE=1 TARGET_CC=clang TARGET_CXX=clang++ TARGET_LD=clang ADDITIONAL_LDFLAGS=-fuse-ld=lld TARGET_CODESIGN=:
           APP="$(find .theos/obj -type d -name SnapAction.app -print -quit)"
           test -n "$APP"
           test -x "$APP/SnapAction"
