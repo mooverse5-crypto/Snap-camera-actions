@@ -6,5 +6,4 @@ APPLICATION_NAME = SnapAction
 SnapAction_FILES = $(wildcard SnapAction/*.m)
 SnapAction_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 SnapAction_FRAMEWORKS = UIKit CoreGraphics QuartzCore Security
-SnapAction_LDFLAGS = -Wl,-ld_classic
 include $(THEOS_MAKE_PATH)/application.mk

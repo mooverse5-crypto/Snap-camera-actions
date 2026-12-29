@@ -8,14 +8,14 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang file make perl unzip zip
+      - run: sudo apt-get update && sudo apt-get install -y clang file lld make perl unzip zip
       - run: |
           git clone --recursive https://github.com/theos/theos "$HOME/theos"
           git clone --depth 1 https://github.com/theos/sdks /tmp/sdks
           cp -R /tmp/sdks/iPhoneOS9.3.sdk "$HOME/theos/sdks/"
       - run: |
           export THEOS="$HOME/theos"
-          make FINALPACKAGE=1 TARGET_CC=clang TARGET_CXX=clang++ TARGET_LD=clang TARGET_CODESIGN=:
+          make FINALPACKAGE=1 TARGET_CC=clang TARGET_CXX=clang++ TARGET_LD=clang TARGET_LDFLAGS=-fuse-ld=lld TARGET_CODESIGN=:
           APP="$(find .theos/obj -type d -name SnapAction.app -print -quit)"
           test -n "$APP"
           test -x "$APP/SnapAction"
