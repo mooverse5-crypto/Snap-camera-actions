@@ -6,3 +6,6 @@ Accounts > Sign in to Bluesky, using your handle and an app password. The app pa
 
 ## Build
 Push this folder (including `.github`) to GitHub, then run **Actions > Build IPA**. The workflow uses Ubuntu with the open-source Theos toolchain to cross-compile and package an unsigned IPA as an Actions artifact. The IPA must be signed before installation on a device.
+
+## mooVERSE IPA
+Run **Actions > Build mooVERSE IPAs** to build `mooVERSE_Xcode.zip` from a release (default tag: `DANGER`). It uploads unsigned and signed IPAs to that release. Configure the `IOS_SIGNING_CERTIFICATE_BASE64`, `IOS_SIGNING_CERTIFICATE_PASSWORD`, and `IOS_PROVISIONING_PROFILE_BASE64` repository secrets first; the profile must match the app's `com.example.mooverse` bundle ID.

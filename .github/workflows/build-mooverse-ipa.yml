@@ -1,0 +1,153 @@
+name: Build mooVERSE IPAs
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag containing mooVERSE_Xcode.zip
+        required: true
+        default: DANGER
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mooverse-ipa-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Xcode project zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/source"
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern mooVERSE_Xcode.zip \
+            --dir "$RUNNER_TEMP/source"
+          ditto -x -k "$RUNNER_TEMP/source/mooVERSE_Xcode.zip" "$RUNNER_TEMP/source"
+          test -d "$RUNNER_TEMP/source/mooVERSE.xcodeproj"
+
+      - name: Build and package unsigned IPA
+        env:
+          PROJECT_DIR: ${{ runner.temp }}/source
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project "$PROJECT_DIR/mooVERSE.xcodeproj" \
+            -scheme mooVERSE \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/mooVERSE-unsigned.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+
+          APP="$RUNNER_TEMP/mooVERSE-unsigned.xcarchive/Products/Applications/mooVERSE.app"
+          test -d "$APP"
+          mkdir -p "$RUNNER_TEMP/unsigned/Payload"
+          ditto "$APP" "$RUNNER_TEMP/unsigned/Payload/mooVERSE.app"
+          (cd "$RUNNER_TEMP/unsigned" && /usr/bin/zip -qry "$RUNNER_TEMP/mooVERSE-unsigned.ipa" Payload)
+          unzip -t "$RUNNER_TEMP/mooVERSE-unsigned.ipa"
+
+      - name: Upload unsigned IPA to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/mooVERSE-unsigned.ipa" \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
+
+      - name: Sign and package IPA
+        env:
+          IOS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.IOS_SIGNING_CERTIFICATE_BASE64 }}
+          IOS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.IOS_SIGNING_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          PROJECT_DIR: ${{ runner.temp }}/source
+        run: |
+          set -euo pipefail
+          : "${IOS_SIGNING_CERTIFICATE_BASE64:?Missing IOS_SIGNING_CERTIFICATE_BASE64 repository secret}"
+          : "${IOS_SIGNING_CERTIFICATE_PASSWORD:?Missing IOS_SIGNING_CERTIFICATE_PASSWORD repository secret}"
+          : "${IOS_PROVISIONING_PROFILE_BASE64:?Missing IOS_PROVISIONING_PROFILE_BASE64 repository secret}"
+
+          CERTIFICATE="$RUNNER_TEMP/signing.p12"
+          PROFILE="$RUNNER_TEMP/profile.mobileprovision"
+          PROFILE_PLIST="$RUNNER_TEMP/profile.plist"
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+
+          printf '%s' "$IOS_SIGNING_CERTIFICATE_BASE64" | base64 -D > "$CERTIFICATE"
+          printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 -D > "$PROFILE"
+          security cms -D -i "$PROFILE" > "$PROFILE_PLIST"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$PROFILE_PLIST")
+          TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST")
+          PROFILE_APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$PROFILE_PLIST")
+          PROFILE_BUNDLE_ID="${PROFILE_APP_ID#*.}"
+          case "$PROFILE_BUNDLE_ID" in
+            com.example.mooverse) ;;
+            *\*)
+              PROFILE_PREFIX="${PROFILE_BUNDLE_ID%\*}"
+              [[ "com.example.mooverse" == "$PROFILE_PREFIX"* ]] || {
+                echo "Provisioning profile does not match com.example.mooverse" >&2
+                exit 1
+              }
+              ;;
+            *)
+              echo "Provisioning profile does not match com.example.mooverse" >&2
+              exit 1
+              ;;
+          esac
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$PROFILE" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$CERTIFICATE" \
+            -k "$KEYCHAIN" \
+            -P "$IOS_SIGNING_CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign \
+            -T /usr/bin/security
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" "$HOME/Library/Keychains/login.keychain-db"
+
+          xcodebuild \
+            -project "$PROJECT_DIR/mooVERSE.xcodeproj" \
+            -scheme mooVERSE \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/mooVERSE-signed.xcarchive" \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY='Apple Distribution' \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
+            archive
+
+          APP="$RUNNER_TEMP/mooVERSE-signed.xcarchive/Products/Applications/mooVERSE.app"
+          test -f "$APP/embedded.mobileprovision"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          mkdir -p "$RUNNER_TEMP/signed/Payload"
+          ditto "$APP" "$RUNNER_TEMP/signed/Payload/mooVERSE.app"
+          (cd "$RUNNER_TEMP/signed" && /usr/bin/zip -qry "$RUNNER_TEMP/mooVERSE-signed.ipa" Payload)
+          unzip -t "$RUNNER_TEMP/mooVERSE-signed.ipa"
+
+      - name: Upload signed IPA to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/mooVERSE-signed.ipa" \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
