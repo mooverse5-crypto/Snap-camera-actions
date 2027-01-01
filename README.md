@@ -9,3 +9,8 @@ Push this folder (including `.github`) to GitHub, then run **Actions > Build IPA
 
 ## mooVERSE IPA
 Run **Actions > Build mooVERSE IPAs** to build `mooVERSE_Xcode.zip` from a release (default tag: `DANGER`). It uploads unsigned and signed IPAs to that release. Configure the `IOS_SIGNING_CERTIFICATE_BASE64`, `IOS_SIGNING_CERTIFICATE_PASSWORD`, and `IOS_PROVISIONING_PROFILE_BASE64` repository secrets first; the profile must match the app's `com.example.mooverse` bundle ID.
+
+## Runway Raid APK
+`RunwayRaidGodot/` is the Android-ready Godot 4 conversion of the Runway Raid prototype. It keeps the supplied doll model and runway artwork, with touch controls, timed show/raid/mess rounds, raider AI, and model scoring. Run **Actions > Build Runway Raid APK** to export and download the `RunwayRaid-android-apk` artifact; no Unity license or signing secret is needed for the debug APK.
+
+Run the gameplay smoke test locally with `godot --headless --audio-driver Dummy --path RunwayRaidGodot --script res://tests/gameplay_smoke.gd`.
