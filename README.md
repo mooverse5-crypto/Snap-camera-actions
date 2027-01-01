@@ -9,3 +9,6 @@ Push this folder (including `.github`) to GitHub, then run **Actions > Build IPA
 
 ## mooVERSE IPA
 Run **Actions > Build mooVERSE IPAs** to build `mooVERSE_Xcode.zip` from a release (default tag: `DANGER`). It uploads unsigned and signed IPAs to that release. Configure the `IOS_SIGNING_CERTIFICATE_BASE64`, `IOS_SIGNING_CERTIFICATE_PASSWORD`, and `IOS_PROVISIONING_PROFILE_BASE64` repository secrets first; the profile must match the app's `com.example.mooverse` bundle ID.
+
+## Runway Raid APK
+The `DANGER` release's `RunwayRaid_CyanFlowers.zip` is a Unity project, not an APK. Run **Actions > Build Runway Raid APK** to build it for Android and download the `RunwayRaid-apk` artifact. Configure the Unity license file as the `UNITY_LICENSE` repository Actions secret first.
