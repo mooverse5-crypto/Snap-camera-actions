@@ -3,3 +3,6 @@ packages/
 Payload/
 *.p8
 db.json
+RunwayRaidGodot/.godot/
+RunwayRaidGodot/build/
+RunwayRaidGodot/assets/Doll_0.png*

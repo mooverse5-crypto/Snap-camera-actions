@@ -2,6 +2,11 @@ name: Build Runway Raid APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "RunwayRaidGodot/**"
+      - ".github/workflows/build-runway-raid-apk.yml"
 
 permissions:
   contents: read
@@ -9,55 +14,50 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
     steps:
-      - name: Download Unity project from release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/runway-raid"
-          gh release download DANGER \
-            --repo mooverse5-crypto/Snap-camera-actions \
-            --pattern RunwayRaid_CyanFlowers.zip \
-            --dir "$RUNNER_TEMP/runway-raid"
-          unzip -q "$RUNNER_TEMP/runway-raid/RunwayRaid_CyanFlowers.zip" -d .
+      - name: Check out project
+        uses: actions/checkout@v4
 
-      - name: Check Unity license secret
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-        run: |
-          if [ -z "$UNITY_LICENSE" ]; then
-            echo "::error::Add the Unity license file as the repository Actions secret UNITY_LICENSE."
-            exit 1
-          fi
-
-      - name: Expose the Unity build entry point
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          path = Path("RunwayRaidProject/Assets/RunwayRaid/Editor/BuildApk.cs")
-          source = path.read_text()
-          old = "    static void Build()"
-          if source.count(old) != 1:
-              raise SystemExit(f"Expected one Build method declaration in {path}")
-          path.write_text(source.replace(old, "    public static void Build()", 1))
-          PY
-
-      - name: Build Android APK
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
-          projectPath: RunwayRaidProject
-          targetPlatform: Android
-          buildMethod: BuildApk.Build
-          buildName: RunwayRaid
-          androidExportType: androidPackage
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+
+      - name: Create temporary debug signing key
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -keypass android \
+            -alias androiddebugkey \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -validity 10000 \
+            -keyalg RSA \
+            -keysize 2048
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+
+      - name: Export Android APK
+        uses: firebelley/godot-export@v8.0.0
+        with:
+          godot_executable_download_url: https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          godot_export_templates_download_url: https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
+          relative_project_path: RunwayRaidGodot
+          presets_to_export: Android
+          use_preset_export_path: true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: RunwayRaid-apk
-          path: RunwayRaidProject/RunwayRaid.apk
+          name: RunwayRaid-android-apk
+          path: RunwayRaidGodot/build/RunwayRaid.apk
           if-no-files-found: error
