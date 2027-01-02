@@ -6,3 +6,11 @@ db.json
 RunwayRaidGodot/.godot/
 RunwayRaidGodot/build/
 RunwayRaidGodot/assets/Doll_0.png*
+RunwayRaidUE/Binaries/
+RunwayRaidUE/Build/
+RunwayRaidUE/DerivedDataCache/
+RunwayRaidUE/Intermediate/
+RunwayRaidUE/Saved/
+RunwayRaidUE/.vs/
+RunwayRaidUE/*.sln
+RunwayRaidUE/*.xcodeproj/
